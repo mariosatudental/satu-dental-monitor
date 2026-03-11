@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SATU Dental — Live Expansion Monitor</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0b0f14; --surface: #131920; --surface2: #1a2330; --border: #1f2d3d;
+    --text: #e8edf2; --muted: #5a7288; --accent: #00d4aa; --accent2: #0099ff;
+    --danger: #ff4d6d; --warn: #ffb547; --ok: #00d4aa;
+    --mono: 'DM Mono', monospace; --sans: 'Syne', sans-serif;
+  }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); min-height: 100vh; overflow-x: hidden; }
+  body::before {
+    content: ''; position: fixed; inset: 0;
+    background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 40px 40px; opacity: 0.3; pointer-events: none; z-index: 0;
+  }
+  .wrapper { position: relative; z-index: 1; max-width: 1400px; margin: 0 auto; padding: 32px 24px; }
+  header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 40px; flex-wrap: wrap; gap: 16px; }
+  .brand { display: flex; flex-direction: column; gap: 4px; }
+  .brand-tag { font-family: var(--mono); font-size: 11px; color: var(--accent); letter-spacing: 0.15em; text-transform: uppercase; }
+  h1 { font-size: clamp(28px, 4vw, 42px); font-weight: 800; line-height: 1; letter-spacing: -0.03em; }
+  h1 span { color: var(--accent); }
+  .header-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  .live-badge { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 12px; color: var(--muted); padding: 8px 14px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); }
+  .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  .refresh-btn { font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; padding: 7px 14px; border-radius: 4px; cursor: pointer; border: 1px solid var(--accent); background: transparent; color: var(--accent); transition: all 0.2s; }
+  .refresh-btn:hover { background: var(--accent); color: #000; }
+  .refresh-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .last-updated { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .today-banner { background: linear-gradient(90deg, #00d4aa18, transparent); border-left: 3px solid var(--accent); padding: 12px 20px; margin-bottom: 32px; border-radius: 0 6px 6px 0; font-family: var(--mono); font-size: 13px; color: var(--muted); }
+  .today-banner strong { color: var(--text); }
+  #loader { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 300px; gap: 16px; }
+  .spinner { width: 40px; height: 40px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loader-text { font-family: var(--mono); font-size: 13px; color: var(--muted); }
+  #error-box { display: none; background: var(--surface); border: 1px solid var(--danger); border-radius: 8px; padding: 24px; margin: 20px 0; }
+  .error-title { color: var(--danger); font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+  .error-msg { font-family: var(--mono); font-size: 13px; color: var(--muted); line-height: 1.6; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 32px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 4px; width: fit-content; }
+  .tab { font-family: var(--mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; padding: 8px 20px; border-radius: 4px; cursor: pointer; border: none; background: transparent; color: var(--muted); transition: all 0.2s; }
+  .tab.active { background: var(--accent); color: #000; font-weight: 500; }
+  .tab:hover:not(.active) { color: var(--text); }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 32px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; position: relative; overflow: hidden; transition: border-color 0.2s; }
+  .stat-card::after { content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 2px; background: var(--card-color, var(--accent)); }
+  .stat-card:hover { border-color: var(--card-color, var(--accent)); }
+  .stat-label { font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  .stat-value { font-size: 36px; font-weight: 800; line-height: 1; }
+  .stat-sub { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .section-title { font-family: var(--mono); font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--accent); margin-bottom: 12px; display: flex; align-items: center; gap: 10px; }
+  .section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+  .alerts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; margin-bottom: 32px; }
+  .alert { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 14px 16px; display: flex; align-items: flex-start; gap: 12px; transition: border-color 0.2s; }
+  .alert:hover { border-color: var(--alert-color); }
+  .alert-icon { font-size: 18px; flex-shrink: 0; }
+  .alert-body { flex: 1; min-width: 0; }
+  .alert-task { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .alert-meta { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 3px; }
+  .alert-badge { font-family: var(--mono); font-size: 10px; padding: 2px 8px; border-radius: 3px; border: 1px solid; white-space: nowrap; flex-shrink: 0; align-self: center; }
+  .task-table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 32px; }
+  .table-toolbar { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  .search-box { background: var(--surface2); border: 1px solid var(--border); border-radius: 4px; padding: 6px 12px; font-family: var(--mono); font-size: 12px; color: var(--text); outline: none; width: 220px; transition: border-color 0.2s; }
+  .search-box:focus { border-color: var(--accent); }
+  .search-box::placeholder { color: var(--muted); }
+  .filter-btn { font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; padding: 5px 12px; border-radius: 4px; cursor: pointer; border: 1px solid var(--border); background: transparent; color: var(--muted); transition: all 0.15s; }
+  .filter-btn.active { border-color: var(--accent); color: var(--accent); }
+  .filter-btn:hover:not(.active) { color: var(--text); border-color: var(--text); }
+  table { width: 100%; border-collapse: collapse; }
+  thead { background: var(--surface2); }
+  th { font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); padding: 10px 16px; text-align: left; font-weight: 500; white-space: nowrap; }
+  td { padding: 11px 16px; border-top: 1px solid var(--border); font-size: 13px; }
+  tr:hover td { background: var(--surface2); }
+  .status-pill { display: inline-flex; align-items: center; gap: 5px; font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; padding: 3px 9px; border-radius: 3px; border: 1px solid; white-space: nowrap; }
+  .status-done { color: var(--ok); border-color: #00d4aa40; background: #00d4aa0a; }
+  .status-production { color: var(--warn); border-color: #ffb54740; background: #ffb5470a; }
+  .status-not-started { color: var(--muted); border-color: #5a728840; background: #5a72880a; }
+  .status-revision { color: var(--danger); border-color: #ff4d6d40; background: #ff4d6d0a; }
+  .status-late { color: var(--danger); border-color: #ff4d6d40; background: #ff4d6d12; }
+  .progress-bar-wrap { display: flex; align-items: center; gap: 8px; }
+  .progress-bar { flex: 1; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; min-width: 60px; }
+  .progress-fill { height: 100%; border-radius: 2px; }
+  .progress-pct { font-family: var(--mono); font-size: 11px; width: 32px; text-align: right; }
+  .delay-flag { font-family: var(--mono); font-size: 10px; color: var(--danger); }
+  .on-track { color: var(--ok); font-family: var(--mono); font-size: 10px; }
+  .clinic-tag { font-family: var(--mono); font-size: 10px; padding: 2px 7px; border-radius: 3px; font-weight: 500; }
+  .clinic-clg { background: #0099ff15; color: var(--accent2); border: 1px solid #0099ff30; }
+  .clinic-stc { background: #00d4aa15; color: var(--accent); border: 1px solid #00d4aa30; }
+  .phase-row td { font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); background: var(--surface2); padding: 6px 16px; font-weight: 500; }
+  .gantt-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: auto; margin-bottom: 32px; }
+  .gantt-row { display: flex; align-items: center; border-bottom: 1px solid var(--border); min-height: 36px; }
+  .gantt-row:last-child { border-bottom: none; }
+  .gantt-row:hover { background: var(--surface2); }
+  .gantt-label { width: 200px; min-width: 200px; padding: 0 16px; font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-right: 1px solid var(--border); position: sticky; left: 0; background: var(--surface); z-index: 2; }
+  .gantt-row:hover .gantt-label { background: var(--surface2); }
+  .gantt-timeline { flex: 1; position: relative; height: 36px; min-width: 800px; }
+  .gantt-bar { position: absolute; top: 50%; transform: translateY(-50%); height: 18px; border-radius: 3px; display: flex; align-items: center; padding: 0 6px; font-family: var(--mono); font-size: 9px; font-weight: 500; white-space: nowrap; overflow: hidden; min-width: 6px; }
+  .gantt-bar-done { background: #00d4aa30; border: 1px solid var(--ok); color: var(--ok); }
+  .gantt-bar-production { background: #ffb54720; border: 1px solid var(--warn); color: var(--warn); }
+  .gantt-bar-not-started { background: #5a728820; border: 1px solid var(--muted); color: var(--muted); }
+  .gantt-bar-revision { background: #ff4d6d20; border: 1px solid var(--danger); color: var(--danger); }
+  .gantt-today-line { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--danger); z-index: 3; }
+  .gantt-today-line::after { content: 'TODAY'; position: absolute; top: -18px; left: 50%; transform: translateX(-50%); font-family: var(--mono); font-size: 8px; color: var(--danger); background: var(--bg); padding: 1px 4px; white-space: nowrap; letter-spacing: 0.1em; }
+  .opening-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-bottom: 32px; }
+  .opening-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 24px; position: relative; overflow: hidden; }
+  .opening-card::before { content: ''; position: absolute; top: -40px; right: -40px; width: 120px; height: 120px; border-radius: 50%; background: var(--oc-color, var(--accent)); opacity: 0.06; }
+  .opening-name { font-family: var(--mono); font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--oc-color, var(--accent)); margin-bottom: 8px; }
+  .opening-date-val { font-size: 24px; font-weight: 800; margin-bottom: 16px; }
+  .countdown-num { font-size: 48px; font-weight: 800; line-height: 1; color: var(--oc-color, var(--accent)); }
+  .countdown-unit { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+  .blocker-item { font-family: var(--mono); font-size: 11px; color: var(--danger); padding: 3px 0; }
+  .blocker-item::before { content: '! '; font-weight: 700; }
+  .vendor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-bottom: 32px; }
+  .vendor-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px; transition: border-color 0.2s; }
+  .vendor-card:hover { border-color: var(--accent); }
+  .vendor-name { font-size: 14px; font-weight: 700; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; }
+  .vendor-tasks { display: flex; flex-direction: column; gap: 5px; }
+  .vendor-row { display: flex; align-items: center; font-family: var(--mono); font-size: 11px; gap: 8px; }
+  .vendor-row-label { color: var(--muted); min-width: 80px; }
+  .vendor-bar-outer { flex: 1; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .vendor-bar-inner { height: 100%; border-radius: 2px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrapper">
+  <header>
+    <div class="brand">
+      <div class="brand-tag">// Live Project Monitor</div>
+      <h1>SATU <span>Dental</span> Expansion</h1>
+    </div>
+    <div class="header-right">
+      <div class="live-badge"><div class="live-dot"></div><span id="live-date">—</span></div>
+      <div class="last-updated" id="last-updated">Connecting to Google Sheets…</div>
+      <button class="refresh-btn" id="refresh-btn" onclick="loadData()">↻ Refresh Data</button>
+    </div>
+  </header>
+
+  <div class="today-banner">
+    <strong>Today: <span id="today-str">—</span></strong> &nbsp;·&nbsp; Live data from Google Sheets — click <strong>↻ Refresh</strong> to pull latest updates
+  </div>
+
+  <div id="loader"><div class="spinner"></div><div class="loader-text">Fetching latest data from Google Sheets…</div></div>
+  <div id="error-box">
+    <div class="error-title">⚠ Could not load sheet data</div>
+    <div class="error-msg" id="error-msg"></div>
+  </div>
+
+  <div id="main-content" style="display:none">
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('overview',this)">Overview</button>
+      <button class="tab" onclick="switchTab('tasks',this)">All Tasks</button>
+      <button class="tab" onclick="switchTab('gantt',this)">Gantt</button>
+      <button class="tab" onclick="switchTab('vendors',this)">Vendors</button>
+    </div>
+    <div id="tab-overview" class="tab-content active">
+      <div class="section-title">Opening Status</div>
+      <div class="opening-cards" id="opening-cards"></div>
+      <div class="section-title">Project Snapshot</div>
+      <div class="stats-grid" id="stats-grid"></div>
+      <div class="section-title">🚨 Requires Attention</div>
+      <div class="alerts-grid" id="alerts-grid"></div>
+    </div>
+    <div id="tab-tasks" class="tab-content">
+      <div class="task-table-wrap">
+        <div class="table-toolbar">
+          <input class="search-box" type="text" placeholder="Search task or vendor…" oninput="filterTable()" id="task-search">
+          <button class="filter-btn active" onclick="setFilter('all',this)">All</button>
+          <button class="filter-btn" onclick="setFilter('CLG',this)">CLG</button>
+          <button class="filter-btn" onclick="setFilter('STC',this)">STC/TDN</button>
+          <button class="filter-btn" onclick="setFilter('late',this)">⚠ Late</button>
+          <button class="filter-btn" onclick="setFilter('Not Started',this)">Not Started</button>
+          <button class="filter-btn" onclick="setFilter('Production',this)">In Progress</button>
+        </div>
+        <table><thead><tr><th>Clinic</th><th>Phase</th><th>Task</th><th>Vendor</th><th>Start</th><th>End</th><th>Progress</th><th>Status</th><th>Flag</th></tr></thead>
+        <tbody id="task-tbody"></tbody></table>
+      </div>
+    </div>
+    <div id="tab-gantt" class="tab-content">
+      <div class="section-title">CLG Branch</div>
+      <div class="gantt-wrap"><div id="gantt-clg"></div></div>
+      <div class="section-title">STC / TDN Branch</div>
+      <div class="gantt-wrap"><div id="gantt-stc"></div></div>
+    </div>
+    <div id="tab-vendors" class="tab-content">
+      <div class="section-title">Vendor Accountability</div>
+      <div class="vendor-grid" id="vendor-grid"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const SHEET_ID = '18M_mzCRL0WwneQfttqiNVMiaB_nt-wtiO1lLBkC5f5Y';
+const SHEET_GID = '1105545212';
+const CLG_ROWS = [5, 56];   // 1-indexed sheet rows for CLG tasks
+const STC_ROWS = [58, 105]; // 1-indexed sheet rows for STC tasks
+const PHASE_KW = ['FASE','DESAIN','PENGADAAN','KONSTRUKSI','PENYELESAIAN','OPENING'];
+const TODAY = (() => { const d = new Date(); d.setHours(0,0,0,0); return d; })();
+
+// Date helpers
+const MONTHS = {jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
+function parseSheetDate(s) {
+  if (!s) return null;
+  s = s.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return new Date(s+'T00:00:00');
+  const m = s.match(/^(\d{1,2})\s+([A-Za-z]{3})(?:\s+(\d{4}))?$/i);
+  if (m) {
+    const day = +m[1], mon = MONTHS[m[2].toLowerCase()];
+    if (mon === undefined) return null;
+    const year = m[3] ? +m[3] : (mon <= 1 ? 2026 : 2025);
+    return new Date(year, mon, day);
+  }
+  return null;
+}
+function isoDate(d) { return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function parseISO(s) { return new Date(s+'T00:00:00'); }
+function fmtDate(s) { return parseISO(s).toLocaleDateString('en-GB',{day:'numeric',month:'short'}); }
+function isLate(t) { return parseISO(t.end) < TODAY && t.pct < 100 && t.status !== 'Done'; }
+function daysUntil(s) { return Math.ceil((parseISO(s)-TODAY)/86400000); }
+function pColor(p) { return p===100?'#00d4aa':p>=60?'#ffb547':'#ff4d6d'; }
+function sClass(s,t) {
+  if(isLate(t)) return 'status-late';
+  return {Done:'status-done',Production:'status-production','Not Started':'status-not-started',Revision:'status-revision'}[s]||'status-not-started';
+}
+function sLabel(s,t) {
+  if(isLate(t)) return '⚠ LATE';
+  return {Done:'✓ Done',Production:'◉ In Progress','Not Started':'○ Not Started',Revision:'↻ Revision'}[s]||s;
+}
+
+// CSV parser
+function parseCSV(text) {
+  return text.split('\n').map(line => {
+    const row=[]; let inQ=false, cell='';
+    for(const c of line) {
+      if(c==='"'){inQ=!inQ;}
+      else if(c===','&&!inQ){row.push(cell.trim());cell='';}
+      else{cell+=c;}
+    }
+    row.push(cell.trim()); return row;
+  });
+}
+
+// Extract tasks from CSV rows
+function extractTasks(rows) {
+  const tasks=[];
+  let phase='', clinic='';
+  rows.forEach((row,i) => {
+    const rowNum = i+1;
+    if(rowNum>=CLG_ROWS[0]&&rowNum<=CLG_ROWS[1]) clinic='CLG';
+    else if(rowNum>=STC_ROWS[0]&&rowNum<=STC_ROWS[1]) clinic='STC';
+    else return;
+
+    const task=(row[1]||'').trim();
+    const status=(row[2]||'').trim();
+    const vendor=(row[3]||'').trim();
+    const startRaw=(row[4]||'').trim();
+    const endRaw=(row[5]||'').trim();
+    const pctRaw=(row[6]||'').trim();
+
+    const isHeader = !vendor && !startRaw && task && (PHASE_KW.some(k=>task.toUpperCase().includes(k)) || (!status&&!endRaw));
+    if(isHeader){ phase=task; return; }
+    if(!task||!startRaw||!endRaw) return;
+
+    const sd=parseSheetDate(startRaw), ed=parseSheetDate(endRaw);
+    if(!sd||!ed) return;
+
+    tasks.push({ clinic, phase:phase||'General', task, vendor:vendor||'—',
+      start:isoDate(sd), end:isoDate(ed), pct:parseInt(pctRaw)||0, status:status||'Not Started' });
+  });
+  return tasks;
+}
+
+// Load from Google Sheets
+async function loadData() {
+  const btn=document.getElementById('refresh-btn');
+  btn.disabled=true; btn.textContent='↻ Loading…';
+  document.getElementById('loader').style.display='flex';
+  document.getElementById('main-content').style.display='none';
+  document.getElementById('error-box').style.display='none';
+  try {
+    const url=`https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${SHEET_GID}`;
+    const res=await fetch(url);
+    if(!res.ok) throw new Error(`HTTP ${res.status} — Make sure the sheet is set to "Anyone with the link → Viewer".`);
+    const csv=await res.text();
+    const rows=parseCSV(csv);
+    const tasks=extractTasks(rows);
+    if(!tasks.length) throw new Error('No tasks parsed. The sheet format may have changed. Check column positions: B=Task, C=Status, D=Vendor, E=Start, F=End, G=Progress%.');
+    window._tasks=tasks; window._ganttBuilt=false;
+    renderAll(tasks);
+    document.getElementById('last-updated').textContent='↺ Updated '+new Date().toLocaleTimeString('en-GB');
+    document.getElementById('loader').style.display='none';
+    document.getElementById('main-content').style.display='block';
+  } catch(err) {
+    document.getElementById('loader').style.display='none';
+    document.getElementById('error-box').style.display='block';
+    document.getElementById('error-msg').textContent=err.message;
+  }
+  btn.disabled=false; btn.textContent='↻ Refresh Data';
+}
+
+function renderAll(tasks) {
+  buildStats(tasks); buildOpenings(tasks); buildAlerts(tasks); buildTable(tasks); buildVendors(tasks);
+}
+
+function buildStats(tasks) {
+  const total=tasks.length, done=tasks.filter(t=>t.status==='Done').length;
+  const late=tasks.filter(t=>isLate(t)).length, inprog=tasks.filter(t=>t.status==='Production'&&!isLate(t)).length;
+  const notstarted=tasks.filter(t=>t.status==='Not Started').length;
+  const clg=tasks.filter(t=>t.clinic==='CLG'), stc=tasks.filter(t=>t.clinic==='STC');
+  const clgD=clg.filter(t=>t.status==='Done').length, stcD=stc.filter(t=>t.status==='Done').length;
+  const stats=[
+    {label:'Tasks Done',value:done,sub:`of ${total} total`,color:'#00d4aa'},
+    {label:'In Progress',value:inprog,sub:'active tasks',color:'#ffb547'},
+    {label:'Overdue',value:late,sub:'need immediate action',color:'#ff4d6d'},
+    {label:'Not Started',value:notstarted,sub:'pending',color:'#5a7288'},
+    {label:'CLG Complete',value:clg.length?Math.round(clgD/clg.length*100)+'%':'—',sub:`${clgD}/${clg.length} tasks`,color:'#0099ff'},
+    {label:'STC Complete',value:stc.length?Math.round(stcD/stc.length*100)+'%':'—',sub:`${stcD}/${stc.length} tasks`,color:'#00d4aa'},
+  ];
+  document.getElementById('stats-grid').innerHTML=stats.map(s=>`
+    <div class="stat-card" style="--card-color:${s.color}">
+      <div class="stat-label">${s.label}</div>
+      <div class="stat-value" style="color:${s.color}">${s.value}</div>
+      <div class="stat-sub">${s.sub}</div>
+    </div>`).join('');
+}
+
+function buildOpenings(tasks) {
+  const openings=[
+    {clinic:'CLG',date:'2026-03-13',color:'#0099ff',
+     blockers:tasks.filter(t=>t.clinic==='CLG'&&(t.status==='Not Started'||isLate(t))&&parseISO(t.end)<=parseISO('2026-03-13')).map(t=>t.task)},
+    {clinic:'STC / TDN',date:'2026-04-15',color:'#00d4aa',
+     blockers:tasks.filter(t=>t.clinic==='STC'&&(t.status==='Not Started'||isLate(t))&&parseISO(t.end)<=parseISO('2026-04-05')).map(t=>t.task)},
+  ];
+  document.getElementById('opening-cards').innerHTML=openings.map(o=>{
+    const days=daysUntil(o.date), abs=Math.abs(days);
+    const label=days<0?`${abs} days ago`:days===0?'TODAY':`${abs} days away`;
+    const top=o.blockers.slice(0,3);
+    return `<div class="opening-card" style="--oc-color:${o.color}">
+      <div class="opening-name">${o.clinic} Opening</div>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:4px">Target Date</div>
+      <div class="opening-date-val">${fmtDate(o.date)}</div>
+      <div class="countdown-num">${abs}</div>
+      <div class="countdown-unit">${label}</div>
+      ${top.length?`<div style="margin-top:12px">
+        <div style="font-family:var(--mono);font-size:10px;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:0.1em">Blockers</div>
+        ${top.map(b=>`<div class="blocker-item">${b}</div>`).join('')}
+        ${o.blockers.length>3?`<div style="font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:4px">+${o.blockers.length-3} more</div>`:''}
+      </div>`:`<div style="color:var(--ok);font-family:var(--mono);font-size:12px;margin-top:12px">✓ No blockers</div>`}
+    </div>`;
+  }).join('');
+}
+
+function buildAlerts(tasks) {
+  const soon=new Date(TODAY.getTime()+5*86400000);
+  let alerts=[];
+  tasks.filter(t=>isLate(t)).forEach(t=>alerts.push({icon:'🔴',task:t.task,meta:`${t.clinic} · ${t.vendor} · ended ${fmtDate(t.end)}`,badge:'OVERDUE',color:'var(--danger)'}));
+  tasks.filter(t=>t.status==='Not Started'&&parseISO(t.end)<=soon&&!isLate(t)).forEach(t=>alerts.push({icon:'🟡',task:t.task,meta:`${t.clinic} · ${t.vendor} · due ${fmtDate(t.end)}`,badge:'NOT STARTED',color:'var(--warn)'}));
+  tasks.filter(t=>t.status==='Revision').forEach(t=>alerts.push({icon:'🔵',task:t.task,meta:`${t.clinic} · ${t.vendor} · ${t.pct}% done`,badge:'REVISION',color:'var(--accent2)'}));
+  document.getElementById('alerts-grid').innerHTML=alerts.length
+    ?alerts.map(a=>`<div class="alert" style="--alert-color:${a.color}"><div class="alert-icon">${a.icon}</div><div class="alert-body"><div class="alert-task">${a.task}</div><div class="alert-meta">${a.meta}</div></div><div class="alert-badge" style="color:${a.color};border-color:${a.color}">${a.badge}</div></div>`).join('')
+    :`<div style="color:var(--ok);font-family:var(--mono);font-size:13px;padding:20px">✓ No alerts — all tasks on track</div>`;
+}
+
+let currentFilter='all';
+function buildTable(tasks) {
+  let html='',lastKey='';
+  tasks.forEach(t=>{
+    const key=t.clinic+'|'+t.phase;
+    if(key!==lastKey){lastKey=key;html+=`<tr class="phase-row"><td colspan="9">${t.clinic} — ${t.phase}</td></tr>`;}
+    const late=isLate(t),pc=pColor(t.pct);
+    html+=`<tr class="task-row" data-clinic="${t.clinic}" data-status="${t.status}" data-late="${late}" data-vendor="${t.vendor.toLowerCase()}" data-task="${t.task.toLowerCase()}">
+      <td><span class="clinic-tag clinic-${t.clinic.toLowerCase()}">${t.clinic}</span></td>
+      <td style="color:var(--muted);font-family:var(--mono);font-size:11px">${t.phase}</td>
+      <td style="font-weight:500">${t.task}</td>
+      <td style="font-family:var(--mono);font-size:12px;color:var(--muted)">${t.vendor}</td>
+      <td style="font-family:var(--mono);font-size:12px;color:var(--muted)">${fmtDate(t.start)}</td>
+      <td style="font-family:var(--mono);font-size:12px;color:var(--muted)">${fmtDate(t.end)}</td>
+      <td><div class="progress-bar-wrap"><div class="progress-bar"><div class="progress-fill" style="width:${t.pct}%;background:${pc}"></div></div><div class="progress-pct" style="color:${pc}">${t.pct}%</div></div></td>
+      <td><span class="status-pill ${sClass(t.status,t)}">${sLabel(t.status,t)}</span></td>
+      <td>${late?'<span class="delay-flag">▲ LATE</span>':t.status==='Done'?'<span class="on-track">✓</span>':'—'}</td>
+    </tr>`;
+  });
+  document.getElementById('task-tbody').innerHTML=html;
+}
+
+function filterTable() {
+  const s=document.getElementById('task-search').value.toLowerCase();
+  document.querySelectorAll('.task-row').forEach(row=>{
+    const mf=currentFilter==='all'||(currentFilter==='CLG'&&row.dataset.clinic==='CLG')||(currentFilter==='STC'&&row.dataset.clinic==='STC')||(currentFilter==='late'&&row.dataset.late==='true')||(currentFilter==='Not Started'&&row.dataset.status==='Not Started')||(currentFilter==='Production'&&row.dataset.status==='Production');
+    const ms=!s||row.dataset.task.includes(s)||row.dataset.vendor.includes(s);
+    row.classList.toggle('hidden',!mf||!ms);
+  });
+}
+function setFilter(f,btn){currentFilter=f;document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');filterTable();}
+
+function buildGantt(id,clinic,tasks){
+  const ct=tasks.filter(t=>t.clinic===clinic);
+  if(!ct.length){document.getElementById(id).innerHTML='<div style="padding:20px;font-family:var(--mono);font-size:12px;color:var(--muted)">No tasks found.</div>';return;}
+  const allD=ct.flatMap(t=>[parseISO(t.start),parseISO(t.end)]);
+  const minD=new Date(Math.min(...allD));minD.setDate(minD.getDate()-3);
+  const maxD=new Date(Math.max(...allD));maxD.setDate(maxD.getDate()+5);
+  const tot=(maxD-minD)/86400000;
+  const pp=d=>((parseISO(d)-minD)/86400000/tot*100).toFixed(2)+'%';
+  const pw=(s,e)=>(Math.max(1,(parseISO(e)-parseISO(s))/86400000+1)/tot*100).toFixed(2)+'%';
+  const tp=((TODAY-minD)/86400000/tot*100);
+  const bc={'Done':'gantt-bar-done','Production':'gantt-bar-production','Not Started':'gantt-bar-not-started','Revision':'gantt-bar-revision'};
+  let html='',lp='';
+  ct.forEach(t=>{
+    if(t.phase!==lp){lp=t.phase;html+=`<div class="gantt-row" style="background:var(--surface2)"><div class="gantt-label" style="color:var(--accent);font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:0.1em">${t.phase}</div><div class="gantt-timeline" style="min-width:700px"></div></div>`;}
+    const c=isLate(t)?'gantt-bar-revision':(bc[t.status]||'gantt-bar-not-started');
+    html+=`<div class="gantt-row" title="${t.task} · ${t.vendor} · ${fmtDate(t.start)}–${fmtDate(t.end)} · ${t.pct}%">
+      <div class="gantt-label" title="${t.task}">${t.task}</div>
+      <div class="gantt-timeline" style="min-width:700px;position:relative;">
+        ${tp>=0&&tp<=100?`<div class="gantt-today-line" style="left:${tp.toFixed(2)}%"></div>`:''}
+        <div class="gantt-bar ${c}" style="left:${pp(t.start)};width:${pw(t.start,t.end)}">${t.task.length<18?t.task:''}</div>
+      </div></div>`;
+  });
+  document.getElementById(id).innerHTML=html;
+}
+
+function buildVendors(tasks){
+  const vm={};
+  tasks.forEach(t=>{
+    if(!vm[t.vendor])vm[t.vendor]={done:0,inprog:0,notstarted:0,late:0,total:0};
+    const v=vm[t.vendor];v.total++;
+    if(t.status==='Done')v.done++;else if(isLate(t))v.late++;else if(t.status==='Production'||t.status==='Revision')v.inprog++;else v.notstarted++;
+  });
+  document.getElementById('vendor-grid').innerHTML=Object.entries(vm).sort((a,b)=>b[1].total-a[1].total).map(([name,v])=>{
+    const dp=Math.round(v.done/v.total*100);
+    return `<div class="vendor-card"><div class="vendor-name">${name}${v.late?`<span style="color:var(--danger);font-family:var(--mono);font-size:11px">⚠ ${v.late} late</span>`:''}</div>
+    <div class="vendor-tasks">
+      ${[['Done',v.done,'#00d4aa'],['In Progress',v.inprog,'#ffb547'],['Not Started',v.notstarted,'#5a7288']].map(([l,n,c])=>`
+      <div class="vendor-row"><span class="vendor-row-label">${l}</span><div class="vendor-bar-outer"><div class="vendor-bar-inner" style="width:${v.total?n/v.total*100:0}%;background:${c}"></div></div><span style="color:${c}">${n}</span></div>`).join('')}
+      ${v.late?`<div class="vendor-row"><span class="vendor-row-label">Overdue</span><div class="vendor-bar-outer"><div class="vendor-bar-inner" style="width:${v.late/v.total*100}%;background:var(--danger)"></div></div><span style="color:var(--danger)">${v.late}</span></div>`:''}
+      <div class="vendor-row" style="margin-top:6px;border-top:1px solid var(--border);padding-top:6px">
+        <span class="vendor-row-label">Overall</span><div class="vendor-bar-outer"><div class="vendor-bar-inner" style="width:${dp}%;background:${pColor(dp)}"></div></div><span style="color:${pColor(dp)}">${dp}%</span>
+      </div></div></div>`;
+  }).join('');
+}
+
+function switchTab(name,btn){
+  document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  btn.classList.add('active');
+  if(name==='gantt'&&!window._ganttBuilt&&window._tasks){buildGantt('gantt-clg','CLG',window._tasks);buildGantt('gantt-stc','STC',window._tasks);window._ganttBuilt=true;}
+}
+
+// Init
+document.getElementById('live-date').textContent=TODAY.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'long',year:'numeric'});
+document.getElementById('today-str').textContent=TODAY.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+loadData();
+</script>
+</body>
+</html>
