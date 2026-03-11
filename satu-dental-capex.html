@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SATU Dental — CAPEX Monitor</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#0a0d11;--surface:#111620;--surface2:#171e2a;--border:#1e2a3a;
+    --text:#e8edf2;--muted:#4a6378;--accent:#00d4aa;--accent2:#0099ff;
+    --danger:#ff4d6d;--warn:#ffb547;--ok:#00d4aa;--purple:#a78bfa;
+    --mono:'DM Mono',monospace;--sans:'Syne',sans-serif;
+  }
+  body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;overflow-x:hidden}
+  body::before{
+    content:'';position:fixed;inset:0;
+    background-image:radial-gradient(ellipse 80% 50% at 50% -20%,#00d4aa08,transparent);
+    pointer-events:none;z-index:0;
+  }
+  .wrapper{position:relative;z-index:1;max-width:1400px;margin:0 auto;padding:32px 24px}
+
+  /* HEADER */
+  header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:16px}
+  .brand-tag{font-family:var(--mono);font-size:11px;color:var(--accent);letter-spacing:0.15em;text-transform:uppercase;margin-bottom:4px}
+  h1{font-size:clamp(26px,4vw,40px);font-weight:800;line-height:1;letter-spacing:-0.03em}
+  h1 span{color:var(--accent)}
+  .header-right{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+  .live-badge{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px;color:var(--muted);padding:8px 14px;border:1px solid var(--border);border-radius:4px;background:var(--surface)}
+  .live-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.3}}
+  .last-updated{font-family:var(--mono);font-size:11px;color:var(--muted)}
+  .refresh-btn{font-family:var(--mono);font-size:11px;letter-spacing:0.08em;text-transform:uppercase;padding:7px 14px;border-radius:4px;cursor:pointer;border:1px solid var(--accent);background:transparent;color:var(--accent);transition:all 0.2s}
+  .refresh-btn:hover{background:var(--accent);color:#000}
+  .refresh-btn:disabled{opacity:0.4;cursor:not-allowed}
+
+  /* CONFIG PANEL */
+  .config-panel{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:20px;margin-bottom:28px}
+  .config-title{font-family:var(--mono);font-size:11px;letter-spacing:0.15em;text-transform:uppercase;color:var(--accent);margin-bottom:16px;display:flex;align-items:center;gap:10px}
+  .config-title::after{content:'';flex:1;height:1px;background:var(--border)}
+  .config-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+  .config-row{display:flex;flex-direction:column;gap:6px}
+  .config-label{font-family:var(--mono);font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted)}
+  .config-input{background:var(--surface2);border:1px solid var(--border);border-radius:4px;padding:7px 12px;font-family:var(--mono);font-size:12px;color:var(--text);outline:none;transition:border-color 0.2s;width:100%}
+  .config-input:focus{border-color:var(--accent)}
+  .config-hint{font-family:var(--mono);font-size:10px;color:var(--muted);line-height:1.5}
+  .config-actions{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+  .btn-primary{font-family:var(--mono);font-size:12px;letter-spacing:0.08em;text-transform:uppercase;padding:9px 20px;border-radius:4px;cursor:pointer;border:none;background:var(--accent);color:#000;font-weight:500;transition:all 0.2s}
+  .btn-primary:hover{background:#00f0c0}
+  .btn-secondary{font-family:var(--mono);font-size:12px;letter-spacing:0.08em;text-transform:uppercase;padding:9px 20px;border-radius:4px;cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--muted);transition:all 0.2s}
+  .btn-secondary:hover{color:var(--text);border-color:var(--text)}
+
+  /* LOADER */
+  #loader{display:none;flex-direction:column;align-items:center;justify-content:center;min-height:200px;gap:16px}
+  .spinner{width:36px;height:36px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin 0.8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .loader-text{font-family:var(--mono);font-size:13px;color:var(--muted)}
+
+  /* ERROR */
+  #error-box{display:none;background:var(--surface);border:1px solid var(--danger);border-radius:8px;padding:20px;margin:16px 0}
+  .error-title{color:var(--danger);font-size:15px;font-weight:700;margin-bottom:6px}
+  .error-msg{font-family:var(--mono);font-size:12px;color:var(--muted);line-height:1.6}
+
+  /* SECTION TITLE */
+  .section-title{font-family:var(--mono);font-size:11px;letter-spacing:0.15em;text-transform:uppercase;color:var(--accent);margin-bottom:14px;display:flex;align-items:center;gap:10px}
+  .section-title::after{content:'';flex:1;height:1px;background:var(--border)}
+
+  /* SUMMARY CARDS */
+  .summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:32px}
+  .summary-card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:20px;position:relative;overflow:hidden;transition:border-color 0.2s}
+  .summary-card::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:var(--card-color,var(--accent))}
+  .summary-card:hover{border-color:var(--card-color,var(--accent))}
+  .card-label{font-family:var(--mono);font-size:10px;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+  .card-value{font-size:28px;font-weight:800;line-height:1;color:var(--card-color,var(--text))}
+  .card-sub{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:4px}
+
+  /* MAIN TABLE */
+  .table-wrap{background:var(--surface);border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:32px}
+  .table-toolbar{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+  .search-box{background:var(--surface2);border:1px solid var(--border);border-radius:4px;padding:6px 12px;font-family:var(--mono);font-size:12px;color:var(--text);outline:none;width:220px;transition:border-color 0.2s}
+  .search-box:focus{border-color:var(--accent)}
+  .search-box::placeholder{color:var(--muted)}
+  .filter-btn{font-family:var(--mono);font-size:11px;letter-spacing:0.08em;text-transform:uppercase;padding:5px 12px;border-radius:4px;cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--muted);transition:all 0.15s}
+  .filter-btn.active{border-color:var(--accent);color:var(--accent)}
+  table{width:100%;border-collapse:collapse;min-width:900px}
+  .table-scroll{overflow-x:auto}
+  thead{background:var(--surface2)}
+  th{font-family:var(--mono);font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted);padding:10px 16px;text-align:left;font-weight:500;white-space:nowrap}
+  th.right{text-align:right}
+  td{padding:12px 16px;border-top:1px solid var(--border);font-size:13px;vertical-align:middle}
+  td.right{text-align:right;font-family:var(--mono);font-size:12px}
+  tr:hover td{background:var(--surface2)}
+
+  /* PROGRESS BAR */
+  .prog-wrap{display:flex;align-items:center;gap:10px;min-width:140px}
+  .prog-bar{flex:1;height:6px;background:var(--border);border-radius:3px;overflow:hidden}
+  .prog-fill{height:100%;border-radius:3px;transition:width 0.6s}
+  .prog-pct{font-family:var(--mono);font-size:11px;min-width:36px;text-align:right}
+
+  /* STATUS PILL */
+  .status-pill{display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:10px;letter-spacing:0.06em;text-transform:uppercase;padding:3px 9px;border-radius:3px;border:1px solid;white-space:nowrap}
+  .pill-over{color:#ff4d6d;border-color:#ff4d6d40;background:#ff4d6d0a}
+  .pill-warn{color:#ffb547;border-color:#ffb54740;background:#ffb5470a}
+  .pill-ok{color:#00d4aa;border-color:#00d4aa40;background:#00d4aa0a}
+  .pill-na{color:var(--muted);border-color:#5a728840;background:#5a72880a}
+
+  /* BREAKDOWN BARS */
+  .breakdown-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin-bottom:32px}
+  .breakdown-card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:20px;transition:border-color 0.2s}
+  .breakdown-card:hover{border-color:var(--accent)}
+  .breakdown-name{font-size:14px;font-weight:700;margin-bottom:4px}
+  .breakdown-code{font-family:var(--mono);font-size:11px;color:var(--muted);margin-bottom:16px}
+  .breakdown-row{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+  .breakdown-label{font-family:var(--mono);font-size:10px;color:var(--muted);width:70px;flex-shrink:0;text-transform:uppercase;letter-spacing:0.06em}
+  .breakdown-bar-outer{flex:1;height:8px;background:var(--border);border-radius:4px;overflow:hidden;position:relative}
+  .breakdown-bar-budget{position:absolute;top:0;left:0;height:100%;border-radius:4px;opacity:0.25}
+  .breakdown-bar-real{position:absolute;top:0;left:0;height:100%;border-radius:4px}
+  .breakdown-amounts{font-family:var(--mono);font-size:10px;color:var(--muted);display:flex;justify-content:space-between;margin-top:2px}
+  .breakdown-total{display:flex;align-items:center;justify-content:space-between;margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}
+  .breakdown-total-label{font-family:var(--mono);font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.1em}
+  .breakdown-total-pct{font-size:22px;font-weight:800}
+
+  /* CATEGORY SUMMARY */
+  .category-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:32px}
+  .category-card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:18px;position:relative;overflow:hidden}
+  .category-card::before{content:'';position:absolute;top:-20px;right:-20px;width:80px;height:80px;border-radius:50%;background:var(--cat-color);opacity:0.07}
+  .category-name{font-family:var(--mono);font-size:10px;letter-spacing:0.12em;text-transform:uppercase;color:var(--cat-color);margin-bottom:10px}
+  .category-budget{font-size:13px;color:var(--muted);margin-bottom:4px}
+  .category-real{font-size:24px;font-weight:800;color:var(--text);margin-bottom:8px}
+  .category-pct-bar{height:4px;background:var(--border);border-radius:2px;overflow:hidden;margin-bottom:6px}
+  .category-pct-fill{height:100%;border-radius:2px;background:var(--cat-color)}
+  .category-pct-label{font-family:var(--mono);font-size:11px;color:var(--muted)}
+
+  /* OVER BUDGET ALERT */
+  .alert-banner{background:var(--surface);border:1px solid var(--danger);border-radius:8px;padding:16px 20px;margin-bottom:20px;display:flex;align-items:flex-start;gap:12px}
+  .alert-icon{font-size:20px;flex-shrink:0}
+  .alert-text{font-family:var(--mono);font-size:12px;color:var(--muted);line-height:1.6}
+  .alert-text strong{color:var(--danger)}
+
+  /* TABS */
+  .tabs{display:flex;gap:4px;margin-bottom:28px;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:4px;width:fit-content}
+  .tab{font-family:var(--mono);font-size:12px;letter-spacing:0.08em;text-transform:uppercase;padding:8px 20px;border-radius:4px;cursor:pointer;border:none;background:transparent;color:var(--muted);transition:all 0.2s}
+  .tab.active{background:var(--accent);color:#000;font-weight:500}
+  .tab:hover:not(.active){color:var(--text)}
+  .tab-content{display:none}
+  .tab-content.active{display:block}
+
+  .hidden{display:none!important}
+  .rp{font-family:var(--mono);font-size:12px}
+  .empty-state{padding:40px;text-align:center;font-family:var(--mono);font-size:13px;color:var(--muted)}
+
+  @media(max-width:640px){
+    .category-grid{grid-template-columns:1fr}
+    .config-grid{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <header>
+    <div>
+      <div class="brand-tag">// CAPEX Monitor</div>
+      <h1>SATU <span>Dental</span> Capex</h1>
+    </div>
+    <div class="header-right">
+      <div class="live-badge"><div class="live-dot"></div><span id="live-date">—</span></div>
+      <div class="last-updated" id="last-updated">Not loaded</div>
+      <button class="refresh-btn" id="refresh-btn" onclick="loadAll()">↻ Refresh Data</button>
+    </div>
+  </header>
+
+  <!-- CONFIG -->
+  <div class="config-panel" id="config-panel">
+    <div class="config-title">Sheet Configuration</div>
+    <div class="config-grid">
+      <div class="config-row">
+        <div class="config-label">Budget Sheet ID</div>
+        <input class="config-input" id="cfg-budget-id" value="1PDD8Jd7WINNeoD-maJFiAjrRbrjRP-DVNbxbyp2Fxqo">
+        <div class="config-hint">Sheet with Clinic Name, Sipil, Interior, ACP budgets</div>
+      </div>
+      <div class="config-row">
+        <div class="config-label">Budget Sheet GID</div>
+        <input class="config-input" id="cfg-budget-gid" value="457389527">
+      </div>
+      <div class="config-row">
+        <div class="config-label">Realization Sheet ID</div>
+        <input class="config-input" id="cfg-real-id" value="1anpreTN2fzeui6QpQp93laeGWRHJT3wYU6LRnsl4QpA">
+        <div class="config-hint">Sheet with actual spending per clinic</div>
+      </div>
+      <div class="config-row">
+        <div class="config-label">Realization Sheet GID</div>
+        <input class="config-input" id="cfg-real-gid" value="593178029">
+        <div class="config-hint">Second tab GID (optional): <input class="config-input" id="cfg-real-gid2" value="1349333997" style="display:inline;width:160px;margin-top:4px"></div>
+      </div>
+    </div>
+    <div class="config-actions">
+      <button class="btn-primary" onclick="loadAll()">↻ Load Data</button>
+      <button class="btn-secondary" onclick="document.getElementById('config-panel').style.display='none'">Hide Config</button>
+    </div>
+  </div>
+
+  <div id="loader"><div class="spinner"></div><div class="loader-text" id="loader-text">Fetching data…</div></div>
+  <div id="error-box"><div class="error-title">⚠ Error loading data</div><div class="error-msg" id="error-msg"></div></div>
+
+  <div id="main-content" style="display:none">
+
+    <!-- OVER BUDGET ALERTS -->
+    <div id="alert-container"></div>
+
+    <!-- TABS -->
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('overview',this)">Overview</button>
+      <button class="tab" onclick="switchTab('breakdown',this)">By Clinic</button>
+      <button class="tab" onclick="switchTab('table',this)">Full Table</button>
+    </div>
+
+    <!-- OVERVIEW TAB -->
+    <div id="tab-overview" class="tab-content active">
+      <div class="section-title">Total CAPEX Summary</div>
+      <div class="summary-grid" id="summary-grid"></div>
+      <div class="section-title">By Category</div>
+      <div class="category-grid" id="category-grid"></div>
+    </div>
+
+    <!-- BREAKDOWN TAB -->
+    <div id="tab-breakdown" class="tab-content">
+      <div class="section-title">Per Clinic Breakdown</div>
+      <div class="breakdown-grid" id="breakdown-grid"></div>
+    </div>
+
+    <!-- TABLE TAB -->
+    <div id="tab-table" class="tab-content">
+      <div class="table-wrap">
+        <div class="table-toolbar">
+          <input class="search-box" type="text" placeholder="Search clinic…" oninput="filterTable()" id="tbl-search">
+          <button class="filter-btn active" onclick="setFilter('all',this)">All</button>
+          <button class="filter-btn" onclick="setFilter('over',this)">Over Budget</button>
+          <button class="filter-btn" onclick="setFilter('warn',this)">⚠ >80%</button>
+          <button class="filter-btn" onclick="setFilter('ok',this)">On Track</button>
+          <button class="filter-btn" onclick="setFilter('na',this)">No Budget</button>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr>
+              <th>Clinic</th><th>Code</th>
+              <th class="right">Budget Sipil</th><th class="right">Real. Sipil</th>
+              <th class="right">Budget Interior</th><th class="right">Real. Interior</th>
+              <th class="right">Budget ACP</th><th class="right">Real. ACP</th>
+              <th class="right">Total Budget</th><th class="right">Total Real.</th>
+              <th>Progress</th><th>Status</th>
+            </tr></thead>
+            <tbody id="tbl-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /main-content -->
+</div>
+
+<script>
+// ─── HELPERS ──────────────────────────────────────────────────────────────────
+function fmt(n){
+  if(!n&&n!==0) return '—';
+  if(n>=1e9) return 'Rp '+(n/1e9).toFixed(2)+'B';
+  if(n>=1e6) return 'Rp '+(n/1e6).toFixed(1)+'M';
+  return 'Rp '+n.toLocaleString('id-ID');
+}
+function fmtFull(n){
+  if(!n&&n!==0) return '—';
+  return 'Rp '+Math.round(n).toLocaleString('id-ID');
+}
+function pColor(p){
+  if(p>100) return '#ff4d6d';
+  if(p>=80) return '#ffb547';
+  if(p>=1) return '#00d4aa';
+  return '#5a7288';
+}
+function pillClass(p){
+  if(p===null||p===undefined||isNaN(p)) return 'pill-na';
+  if(p>100) return 'pill-over';
+  if(p>=80) return 'pill-warn';
+  return 'pill-ok';
+}
+function pillLabel(p){
+  if(p===null||p===undefined||isNaN(p)) return '— No Budget';
+  if(p>100) return '▲ Over Budget';
+  if(p>=80) return '⚠ Near Limit';
+  return '✓ On Track';
+}
+function parseNum(s){
+  if(!s) return 0;
+  const n = parseFloat(String(s).replace(/[^0-9.\-]/g,''));
+  return isNaN(n)?0:n;
+}
+
+// CSV parser
+function parseCSV(text){
+  return text.split('\n').map(line=>{
+    const row=[];let inQ=false,cell='';
+    for(const c of line){
+      if(c==='"'){inQ=!inQ;}
+      else if(c===','&&!inQ){row.push(cell.trim());cell='';}
+      else{cell+=c;}
+    }
+    row.push(cell.trim());return row;
+  });
+}
+
+async function fetchCSV(sheetId, gid){
+  const url = `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&gid=${gid}`;
+  const res = await fetch(url);
+  if(!res.ok) throw new Error(`HTTP ${res.status} fetching sheet ${sheetId} gid ${gid}. Make sure the sheet is shared as "Anyone with the link → Viewer".`);
+  return parseCSV(await res.text());
+}
+
+// ─── STATE ────────────────────────────────────────────────────────────────────
+let clinics = []; // merged budget + realization per clinic
+
+// ─── LOAD ─────────────────────────────────────────────────────────────────────
+async function loadAll(){
+  const btn = document.getElementById('refresh-btn');
+  btn.disabled=true; btn.textContent='↻ Loading…';
+  document.getElementById('loader').style.display='flex';
+  document.getElementById('main-content').style.display='none';
+  document.getElementById('error-box').style.display='none';
+
+  const budgetId = document.getElementById('cfg-budget-id').value.trim();
+  const budgetGid = document.getElementById('cfg-budget-gid').value.trim();
+  const realId = document.getElementById('cfg-real-id').value.trim();
+  const realGid = document.getElementById('cfg-real-gid').value.trim();
+  const realGid2 = document.getElementById('cfg-real-gid2').value.trim();
+
+  try {
+    setLoaderText('Fetching budget data…');
+    const budgetRows = await fetchCSV(budgetId, budgetGid);
+
+    setLoaderText('Fetching realization data (tab 1)…');
+    const realRows1 = await fetchCSV(realId, realGid);
+
+    let realRows2 = [];
+    if(realGid2){
+      setLoaderText('Fetching realization data (tab 2)…');
+      try { realRows2 = await fetchCSV(realId, realGid2); } catch(e){ console.warn('Tab 2 failed:', e); }
+    }
+
+    setLoaderText('Processing…');
+    clinics = mergeData(budgetRows, realRows1, realRows2);
+
+    if(!clinics.length) throw new Error('No clinic data could be parsed. Check that the sheets are public and the structure matches expected format.');
+
+    renderAll();
+    document.getElementById('last-updated').textContent = '↺ Updated '+new Date().toLocaleTimeString('en-GB');
+    document.getElementById('loader').style.display='none';
+    document.getElementById('main-content').style.display='block';
+  } catch(err){
+    document.getElementById('loader').style.display='none';
+    document.getElementById('error-box').style.display='block';
+    document.getElementById('error-msg').textContent = err.message;
+    console.error(err);
+  }
+  btn.disabled=false; btn.textContent='↻ Refresh Data';
+}
+
+function setLoaderText(t){ document.getElementById('loader-text').textContent=t; }
+
+// ─── PARSE BUDGET ─────────────────────────────────────────────────────────────
+// Expected: Col A=Clinic Name, B=Clinic Code, C=Sipil, D=Interior, E=ACP, F=Total, G=Size, H=Capex/sqm
+function parseBudget(rows){
+  const result={};
+  let dataStarted=false;
+  for(const row of rows){
+    const name=(row[0]||'').trim();
+    const code=(row[1]||'').trim();
+    if(!name||name.toLowerCase().includes('clinic name')){dataStarted=true;continue;}
+    if(!dataStarted) continue;
+    if(!name) continue;
+    const sipil=parseNum(row[2]);
+    const interior=parseNum(row[3]);
+    const acp=parseNum(row[4]);
+    const total=parseNum(row[5])||sipil+interior+acp;
+    result[code||name]={name,code,budgetSipil:sipil,budgetInterior:interior,budgetACP:acp,budgetTotal:total};
+    result[name]={name,code,budgetSipil:sipil,budgetInterior:interior,budgetACP:acp,budgetTotal:total};
+  }
+  return result;
+}
+
+// ─── PARSE REALIZATION ────────────────────────────────────────────────────────
+// Expected rows aligned to clinic rows: Col A=Clinic Name (or blank), C=Sipil Real, D=Interior Real, E=ACP Real, F=Total Real, G=Realization%
+// Tries multiple column layouts
+function parseRealization(rows){
+  const result={};
+  let headerRow=-1;
+  // Find header row
+  for(let i=0;i<rows.length;i++){
+    const r=rows[i].join(' ').toLowerCase();
+    if(r.includes('sipil')&&(r.includes('interior')||r.includes('reali'))){headerRow=i;break;}
+  }
+
+  // Find column indices from header
+  let colSipil=2,colInterior=3,colACP=4,colTotal=5,colPct=6,colName=0;
+  if(headerRow>=0){
+    const h=rows[headerRow].map(c=>c.toLowerCase());
+    h.forEach((c,i)=>{
+      if(c.includes('sipil')&&!c.includes('budget')) colSipil=i;
+      if(c.includes('interior')&&!c.includes('budget')) colInterior=i;
+      if(c.includes('acp')&&!c.includes('budget')) colACP=i;
+      if((c.includes('total')&&c.includes('capex'))||c==='total') colTotal=i;
+      if(c.includes('%')||c.includes('realisasi')||c.includes('realization')) colPct=i;
+    });
+  }
+
+  let currentName='';
+  const startRow = headerRow>=0 ? headerRow+1 : 0;
+  for(let i=startRow;i<rows.length;i++){
+    const row=rows[i];
+    const name=(row[colName]||'').trim();
+    if(name) currentName=name;
+    if(!currentName) continue;
+    const sipil=parseNum(row[colSipil]);
+    const interior=parseNum(row[colInterior]);
+    const acp=parseNum(row[colACP]);
+    const total=parseNum(row[colTotal])||sipil+interior+acp;
+    const pctRaw=(row[colPct]||'').replace('%','').trim();
+    const pct=pctRaw?parseFloat(pctRaw):null;
+    if(sipil||interior||acp||total){
+      // Merge if already exists
+      if(result[currentName]){
+        result[currentName].realSipil+=sipil;
+        result[currentName].realInterior+=interior;
+        result[currentName].realACP+=acp;
+        result[currentName].realTotal+=total;
+      } else {
+        result[currentName]={realSipil:sipil,realInterior:interior,realACP:acp,realTotal:total,realPct:pct};
+      }
+    }
+  }
+  return result;
+}
+
+// ─── MERGE ────────────────────────────────────────────────────────────────────
+function mergeData(budgetRows, realRows1, realRows2){
+  const budget = parseBudget(budgetRows);
+  const real1 = parseRealization(realRows1);
+  const real2 = parseRealization(realRows2);
+
+  // Merge real2 into real1
+  Object.entries(real2).forEach(([k,v])=>{
+    if(real1[k]){
+      real1[k].realSipil+=v.realSipil;
+      real1[k].realInterior+=v.realInterior;
+      real1[k].realACP+=v.realACP;
+      real1[k].realTotal+=v.realTotal;
+    } else { real1[k]=v; }
+  });
+
+  // Known clinics from the image - fallback if sheet parse doesn't work perfectly
+  const knownClinics = [
+    {name:'Ciledug',code:'CLG'},
+    {name:'Pasar Minggu (Rawajati)',code:'PSM'},
+    {name:'Tendean',code:'TDN'},
+    {name:'Semarang Imam Bonjol',code:'SMI'},
+    {name:'Office',code:'OFFICE'},
+    {name:'Karang Tengah',code:'KRT'},
+    {name:'Bintaro Sektor 9 / Jl Veteran',code:'KRG'},
+    {name:'Karawaci',code:'KRC'},
+    {name:'Fatmawati',code:'FMW'},
+    {name:'Cipete / Radio Dalam',code:'CPT'},
+    {name:'Grand Wisata Bekasi',code:'GWB'},
+    {name:'Gandaria / BSD / Ciputat',code:'CKR'},
+    {name:'Karawang',code:'KRW'},
+    {name:'Cikarang',code:'CKG'},
+  ];
+
+  const merged=[];
+  const seen=new Set();
+
+  // First pass: from budget sheet
+  Object.values(budget).forEach(b=>{
+    if(seen.has(b.code||b.name)) return;
+    seen.add(b.code||b.name);
+    const r = real1[b.name]||real1[b.code]||{realSipil:0,realInterior:0,realACP:0,realTotal:0,realPct:null};
+    const realTotal = r.realTotal||(r.realSipil+r.realInterior+r.realACP);
+    const computedPct = b.budgetTotal>0 ? Math.round(realTotal/b.budgetTotal*100) : (r.realPct||null);
+    merged.push({...b,...r,realTotal,computedPct});
+  });
+
+  // Second pass: from realization if not in budget
+  Object.entries(real1).forEach(([name,r])=>{
+    if(seen.has(name)) return;
+    seen.add(name);
+    const realTotal=r.realTotal||(r.realSipil+r.realInterior+r.realACP);
+    merged.push({name,code:'—',budgetSipil:0,budgetInterior:0,budgetACP:0,budgetTotal:0,...r,realTotal,computedPct:r.realPct||null});
+  });
+
+  // If nothing parsed, use known clinics with zeros as placeholder
+  if(!merged.length){
+    knownClinics.forEach(c=>{
+      merged.push({name:c.name,code:c.code,budgetSipil:0,budgetInterior:0,budgetACP:0,budgetTotal:0,realSipil:0,realInterior:0,realACP:0,realTotal:0,computedPct:null});
+    });
+  }
+
+  return merged;
+}
+
+// ─── RENDER ───────────────────────────────────────────────────────────────────
+function renderAll(){
+  buildAlerts();
+  buildSummary();
+  buildCategories();
+  buildBreakdown();
+  buildTable();
+}
+
+function buildAlerts(){
+  const over = clinics.filter(c=>c.computedPct>100&&c.budgetTotal>0);
+  const cont = document.getElementById('alert-container');
+  if(!over.length){cont.innerHTML='';return;}
+  cont.innerHTML=`<div class="alert-banner">
+    <div class="alert-icon">🚨</div>
+    <div class="alert-text">
+      <strong>${over.length} clinic${over.length>1?'s':''} over budget:</strong>
+      ${over.map(c=>`<strong>${c.name}</strong> (${c.computedPct}%)`).join(', ')}
+    </div>
+  </div>`;
+}
+
+function buildSummary(){
+  const totalBudget = clinics.reduce((s,c)=>s+(c.budgetTotal||0),0);
+  const totalReal = clinics.reduce((s,c)=>s+(c.realTotal||0),0);
+  const overallPct = totalBudget>0?Math.round(totalReal/totalBudget*100):0;
+  const remaining = totalBudget-totalReal;
+  const activeClinics = clinics.filter(c=>c.realTotal>0).length;
+  const overBudget = clinics.filter(c=>c.computedPct>100&&c.budgetTotal>0).length;
+
+  const cards=[
+    {label:'Total Budget',value:fmt(totalBudget),sub:'across all clinics',color:'#0099ff'},
+    {label:'Total Realized',value:fmt(totalReal),sub:`${overallPct}% of total budget`,color:pColor(overallPct)},
+    {label:'Remaining',value:fmt(Math.abs(remaining)),sub:remaining<0?'OVER BUDGET':'left to spend',color:remaining<0?'#ff4d6d':'#00d4aa'},
+    {label:'Active Clinics',value:activeClinics,sub:`of ${clinics.length} total`,color:'#ffb547'},
+    {label:'Over Budget',value:overBudget,sub:'clinics exceeded limit',color:overBudget>0?'#ff4d6d':'#00d4aa'},
+    {label:'Overall Progress',value:overallPct+'%',sub:'budget utilization',color:pColor(overallPct)},
+  ];
+  document.getElementById('summary-grid').innerHTML=cards.map(c=>`
+    <div class="summary-card" style="--card-color:${c.color}">
+      <div class="card-label">${c.label}</div>
+      <div class="card-value" style="color:${c.color}">${c.value}</div>
+      <div class="card-sub">${c.sub}</div>
+    </div>`).join('');
+}
+
+function buildCategories(){
+  const cats=[
+    {name:'Sipil',color:'#0099ff',bKey:'budgetSipil',rKey:'realSipil'},
+    {name:'Interior',color:'#a78bfa',bKey:'budgetInterior',rKey:'realInterior'},
+    {name:'ACP',color:'#ffb547',bKey:'budgetACP',rKey:'realACP'},
+  ];
+  document.getElementById('category-grid').innerHTML=cats.map(cat=>{
+    const budget=clinics.reduce((s,c)=>s+(c[cat.bKey]||0),0);
+    const real=clinics.reduce((s,c)=>s+(c[cat.rKey]||0),0);
+    const pct=budget>0?Math.round(real/budget*100):0;
+    return `<div class="category-card" style="--cat-color:${cat.color}">
+      <div class="category-name">${cat.name}</div>
+      <div class="category-budget">Budget: ${fmt(budget)}</div>
+      <div class="category-real">${fmt(real)}</div>
+      <div class="category-pct-bar"><div class="category-pct-fill" style="width:${Math.min(pct,100)}%"></div></div>
+      <div class="category-pct-label">${pct}% realized</div>
+    </div>`;
+  }).join('');
+}
+
+function buildBreakdown(){
+  const cats=[
+    {name:'Sipil',color:'#0099ff',bKey:'budgetSipil',rKey:'realSipil'},
+    {name:'Interior',color:'#a78bfa',bKey:'budgetInterior',rKey:'realInterior'},
+    {name:'ACP',color:'#ffb547',bKey:'budgetACP',rKey:'realACP'},
+  ];
+  const maxBudget=Math.max(...clinics.map(c=>c.budgetTotal||0),1);
+
+  document.getElementById('breakdown-grid').innerHTML=clinics.map(c=>{
+    const pct=c.computedPct;
+    const pctColor=pColor(pct||0);
+    return `<div class="breakdown-card">
+      <div class="breakdown-name">${c.name}</div>
+      <div class="breakdown-code">${c.code} · Total budget: ${c.budgetTotal?fmt(c.budgetTotal):'No budget set'}</div>
+      ${cats.map(cat=>{
+        const b=c[cat.bKey]||0, r=c[cat.rKey]||0;
+        const maxVal=Math.max(b,r,1);
+        const bPct=b/maxVal*100, rPct=r/maxVal*100;
+        return `<div class="breakdown-row">
+          <div class="breakdown-label">${cat.name}</div>
+          <div class="breakdown-bar-outer">
+            <div class="breakdown-bar-budget" style="width:${bPct}%;background:${cat.color}"></div>
+            <div class="breakdown-bar-real" style="width:${rPct}%;background:${cat.color}"></div>
+          </div>
+        </div>
+        <div class="breakdown-amounts" style="padding-left:80px;margin-bottom:6px">
+          <span style="color:var(--muted)">Budget: ${fmt(b)}</span>
+          <span style="color:${r>b&&b>0?'var(--danger)':'var(--text)'}">Real: ${fmt(r)}</span>
+        </div>`;
+      }).join('')}
+      <div class="breakdown-total">
+        <div>
+          <div class="breakdown-total-label">Total Realized</div>
+          <div style="font-family:var(--mono);font-size:13px;color:var(--muted);margin-top:2px">${fmtFull(c.realTotal)} / ${c.budgetTotal?fmtFull(c.budgetTotal):'—'}</div>
+        </div>
+        <div class="breakdown-total-pct" style="color:${pctColor}">${pct!==null&&!isNaN(pct)?pct+'%':'—'}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+let currentFilter='all';
+function buildTable(){
+  const tbody=document.getElementById('tbl-body');
+  tbody.innerHTML=clinics.map(c=>{
+    const pct=c.computedPct;
+    const pc=pctColor(pct);
+    const overSipil=c.budgetSipil>0&&c.realSipil>c.budgetSipil;
+    const overInt=c.budgetInterior>0&&c.realInterior>c.budgetInterior;
+    const overACP=c.budgetACP>0&&c.realACP>c.budgetACP;
+    return `<tr class="tbl-row" data-name="${c.name.toLowerCase()}" data-status="${pct>100?'over':pct>=80?'warn':pct>=1?'ok':'na'}">
+      <td style="font-weight:600">${c.name}</td>
+      <td><span style="font-family:var(--mono);font-size:11px;color:var(--muted)">${c.code||'—'}</span></td>
+      <td class="right">${fmt(c.budgetSipil)}</td>
+      <td class="right" style="color:${overSipil?'var(--danger)':'inherit'}">${fmt(c.realSipil)}</td>
+      <td class="right">${fmt(c.budgetInterior)}</td>
+      <td class="right" style="color:${overInt?'var(--danger)':'inherit'}">${fmt(c.realInterior)}</td>
+      <td class="right">${fmt(c.budgetACP)}</td>
+      <td class="right" style="color:${overACP?'var(--danger)':'inherit'}">${fmt(c.realACP)}</td>
+      <td class="right" style="font-weight:600">${fmt(c.budgetTotal)}</td>
+      <td class="right" style="font-weight:600;color:${pColor(pct||0)}">${fmt(c.realTotal)}</td>
+      <td>
+        <div class="prog-wrap">
+          <div class="prog-bar"><div class="prog-fill" style="width:${Math.min(pct||0,100)}%;background:${pColor(pct||0)}"></div></div>
+          <div class="prog-pct" style="color:${pColor(pct||0)}">${pct!==null&&!isNaN(pct)?pct+'%':'—'}</div>
+        </div>
+      </td>
+      <td><span class="status-pill ${pillClass(pct)}">${pillLabel(pct)}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+function pctColor(p){ return p>100?'#ff4d6d':p>=80?'#ffb547':p>=1?'#00d4aa':'#5a7288'; }
+
+function filterTable(){
+  const s=document.getElementById('tbl-search').value.toLowerCase();
+  document.querySelectorAll('.tbl-row').forEach(row=>{
+    const mf=currentFilter==='all'||(row.dataset.status===currentFilter);
+    const ms=!s||row.dataset.name.includes(s);
+    row.classList.toggle('hidden',!mf||!ms);
+  });
+}
+function setFilter(f,btn){
+  currentFilter=f;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  filterTable();
+}
+
+function switchTab(name,btn){
+  document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  btn.classList.add('active');
+}
+
+// Init
+const TODAY=new Date();
+document.getElementById('live-date').textContent=TODAY.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'long',year:'numeric'});
+loadAll();
+</script>
+</body>
+</html>
